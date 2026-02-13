@@ -4,6 +4,7 @@ import * as path from "path"
 import DESCRIPTION from "./ls.txt"
 import { Instance } from "../project/instance"
 import { Ripgrep } from "../file/ripgrep"
+import { FSContext } from "../file/context"
 import { assertExternalDirectory } from "./external-directory"
 
 export const IGNORE_PATTERNS = [
@@ -108,6 +109,22 @@ export const ListTool = Tool.define("list", {
     }
 
     const output = `${searchPath}/\n` + renderDir(".", 0)
+
+    // Cache check: if directory listing is identical, return short response
+    const listingHash = files.sort().join("\n")
+    const cached = FSContext.checkDir(ctx.sessionID, searchPath, listingHash)
+    if (cached) {
+      return {
+        title: path.relative(Instance.worktree, searchPath),
+        metadata: {
+          count: files.length,
+          truncated: files.length >= LIMIT,
+        },
+        output: `Directory unchanged since last listing (${files.length} files, step ${cached.step}). Content is already in your context.`,
+      }
+    }
+
+    FSContext.recordDir(ctx.sessionID, searchPath, Date.now(), listingHash)
 
     return {
       title: path.relative(Instance.worktree, searchPath),

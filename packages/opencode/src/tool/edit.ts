@@ -13,6 +13,7 @@ import { File } from "../file"
 import { FileWatcher } from "../file/watcher"
 import { Bus } from "../bus"
 import { FileTime } from "../file/time"
+import { FSContext } from "../file/context"
 import { Filesystem } from "../util/filesystem"
 import { Instance } from "../project/instance"
 import { Snapshot } from "@/snapshot"
@@ -108,6 +109,9 @@ export const EditTool = Tool.define("edit", {
       )
       FileTime.read(ctx.sessionID, filePath)
     })
+
+    // Invalidate FS context cache - file content changed
+    FSContext.invalidateFile(ctx.sessionID, filePath)
 
     const filediff: Snapshot.FileDiff = {
       file: filePath,

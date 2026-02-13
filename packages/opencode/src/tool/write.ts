@@ -8,6 +8,7 @@ import { Bus } from "../bus"
 import { File } from "../file"
 import { FileWatcher } from "../file/watcher"
 import { FileTime } from "../file/time"
+import { FSContext } from "../file/context"
 import { Filesystem } from "../util/filesystem"
 import { Instance } from "../project/instance"
 import { trimDiff } from "./edit"
@@ -51,6 +52,11 @@ export const WriteTool = Tool.define("write", {
       event: exists ? "change" : "add",
     })
     FileTime.read(ctx.sessionID, filepath)
+
+    // Update FS context cache - the LLM knows the content since it just wrote it
+    const newStat = await Bun.file(filepath).stat()
+    const lineCount = params.content.split("\n").length
+    FSContext.updateFile(ctx.sessionID, filepath, newStat.mtime.getTime(), newStat.size, lineCount)
 
     let output = "Wrote file successfully."
     await LSP.touchFile(filepath, true)

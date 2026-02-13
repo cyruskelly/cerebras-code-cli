@@ -10,6 +10,7 @@ import { createTwoFilesPatch, diffLines } from "diff"
 import { assertExternalDirectory } from "./external-directory"
 import { trimDiff } from "./edit"
 import { LSP } from "../lsp"
+import { FSContext } from "../file/context"
 import { Filesystem } from "../util/filesystem"
 import DESCRIPTION from "./apply_patch.txt"
 import { File } from "../file"
@@ -229,6 +230,12 @@ export const ApplyPatchTool = Tool.define("apply_patch", {
     // Publish file change events
     for (const update of updates) {
       await Bus.publish(FileWatcher.Event.Updated, update)
+    }
+
+    // Invalidate FS context cache for all patched files
+    for (const change of fileChanges) {
+      FSContext.invalidateFile(ctx.sessionID, change.filePath)
+      if (change.movePath) FSContext.invalidateFile(ctx.sessionID, change.movePath)
     }
 
     // Notify LSP of file changes and collect diagnostics

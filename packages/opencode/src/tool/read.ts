@@ -4,6 +4,7 @@ import * as path from "path"
 import { Tool } from "./tool"
 import { LSP } from "../lsp"
 import { FileTime } from "../file/time"
+import { FSContext } from "../file/context"
 import DESCRIPTION from "./read.txt"
 import { Instance } from "../project/instance"
 import { Identifier } from "../id/id"
@@ -141,6 +142,30 @@ export const ReadTool = Tool.define("read", {
     const isBinary = await isBinaryFile(filepath, file)
     if (isBinary) throw new Error(`Cannot read binary file: ${filepath}`)
 
+    // Cache check: if file is unchanged and reading from the start with no custom range, return short response
+    if (params.offset === undefined && params.limit === undefined) {
+      const cached = FSContext.checkFile(ctx.sessionID, filepath, stat.mtime.getTime())
+      if (cached) {
+        LSP.touchFile(filepath, false)
+        FileTime.read(ctx.sessionID, filepath)
+
+        let output = `File unchanged since last read (${cached.lineCount} lines). Content is already in your context from step ${cached.step}.`
+        if (instructions.length > 0) {
+          output += `\n\n<system-reminder>\n${instructions.map((i) => i.content).join("\n\n")}\n</system-reminder>`
+        }
+
+        return {
+          title,
+          output,
+          metadata: {
+            preview: `(cached) ${filepath}`,
+            truncated: false,
+            loaded: instructions.map((i) => i.filepath),
+          },
+        }
+      }
+    }
+
     const limit = params.limit ?? DEFAULT_READ_LIMIT
     const offset = params.offset ?? 1
     const start = offset - 1
@@ -186,6 +211,9 @@ export const ReadTool = Tool.define("read", {
     // just warms the lsp client
     LSP.touchFile(filepath, false)
     FileTime.read(ctx.sessionID, filepath)
+
+    // Cache the file content metadata for future reads
+    FSContext.recordFile(ctx.sessionID, filepath, stat.mtime.getTime(), stat.size, totalLines)
 
     if (instructions.length > 0) {
       output += `\n\n<system-reminder>\n${instructions.map((i) => i.content).join("\n\n")}\n</system-reminder>`
