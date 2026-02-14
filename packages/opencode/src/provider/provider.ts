@@ -1199,6 +1199,9 @@ export namespace Provider {
         // prioritize free models for github copilot
         priority = ["gpt-5-mini", "claude-haiku-4.5", ...priority]
       }
+      if (providerID === "cerebras") {
+        priority = ["llama3.1-8b", "gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507", "zai-glm-4.7"]
+      }
       for (const item of priority) {
         if (providerID === "amazon-bedrock") {
           const crossRegionPrefixes = ["global.", "us.", "eu."]
